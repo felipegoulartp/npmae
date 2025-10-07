@@ -1,0 +1,70 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # --- Configurações PHP (Opcional, verifique se são necessárias/permitidas pelo seu host) ---
+    # php_value output_buffering On
+    # php_value memory_limit 256M
+    # php_value max_execution_time 120
+
+    # --- Regras Fundamentais ---
+
+    # 1. Impedir acesso direto a diretórios (listagem de arquivos)
+    Options -Indexes
+
+    # 2. Redirecionar para HTTPS (Recomendado se você tiver SSL)
+    # RewriteCond %{HTTPS} off
+    # RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # --- URLs Limpas (Remover .php) ---
+
+    # 3. Remove .php INTERNAMENTE (para que o servidor encontre o arquivo)
+    # Se o arquivo solicitado não for um diretório E o arquivo.php existir...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME}\.php -f
+    # ... reescreva internamente para o arquivo .php
+    RewriteRule ^(.*)$ $1.php [L]
+
+    # 4. Redireciona URLs COM .php para a versão SEM .php (EXTERNAMENTE, para o navegador)
+    #    Evita conteúdo duplicado e melhora a estética da URL.
+    #    NÃO fazer se for um método POST para evitar perda de dados.
+    RewriteCond %{REQUEST_METHOD} !POST [NC]
+    RewriteCond %{THE_REQUEST} \s/+(.+?)\.php[\s?] [NC]
+    RewriteRule ^ /%1 [R=301,L,NE]
+
+    # 5. Remove barra final (/) de URLs que não são diretórios (EXTERNAMENTE)
+    #    NÃO fazer se for um método POST.
+    RewriteCond %{REQUEST_METHOD} !POST [NC]
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ /%1 [R=301,L,NE]
+
+    # --- Ponto de Entrada Principal (Opcional) ---
+    # Se você quiser que o acesso à raiz do domínio (ex: seudominio.com/)
+    # vá para login.php (ou outro arquivo inicial), descomente e ajuste:
+    # RewriteCond %{REQUEST_URI} ^/$
+    # RewriteRule ^$ login.php [L]
+    # OU, se quiser que vá para home.php se já estiver logado e login.php caso contrário,
+    # isso seria melhor tratado no próprio PHP (login.php já redireciona para home.php se logado).
+    # Se não tiver um ponto de entrada específico para a raiz, pode deixar comentado
+    # e os usuários acessarão diretamente /login, /register, etc.
+
+</IfModule>
+
+# --- Tratamento de arquivos sem extensão (Opcional, mas pode ser útil) ---
+# Se você quiser que URLs como /login (sem .php) sejam tratadas como PHP.
+# A regra de reescrita interna (nº 3) geralmente já cuida disso.
+# Esta diretiva <FilesMatch> pode ser redundante ou causar conflitos
+# com a regra de reescrita, dependendo da configuração do servidor.
+# Teste com ela comentada primeiro. Se precisar, pode descomentar.
+# <FilesMatch "^[^\.]+$">
+#    SetHandler application/x-httpd-php
+# </FilesMatch>
+
+# --- Cabeçalhos CORS (Mantenha se precisar de acesso cross-origin) ---
+<IfModule mod_headers.c>
+    <FilesMatch "\.(php)$"> # Aplica apenas a arquivos .php
+        Header set Access-Control-Allow-Origin "*"
+        Header set Access-Control-Allow-Methods "POST, GET, OPTIONS"
+        Header set Access-Control-Allow-Headers "Content-Type, X-Requested-With"
+    </FilesMatch>
+</IfModule>
